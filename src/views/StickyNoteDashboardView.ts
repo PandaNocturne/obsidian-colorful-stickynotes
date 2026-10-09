@@ -1715,8 +1715,11 @@ export class StickyNoteDashboardView extends ItemView {
 				this.registerDomEvent(newWsBtn, 'click', (evt: MouseEvent) => {
 					evt.preventDefault();
 					evt.stopPropagation();
-					if (this.wsTreeShowArchived) void this.openNewArchivedGroupModal();
-					else void this.openNewGroupModal();
+					if (this.wsTreeShowArchived) {
+						void this.openNewArchivedGroupModal();
+						return;
+					}
+					this.openWsTreeAddMenu(evt);
 				});
 			}
 		});
@@ -5242,7 +5245,29 @@ export class StickyNoteDashboardView extends ItemView {
 		}).open();
 	}
 
-	/** 工作区列表「+」：新建顶部分组（非工作区）。 */
+	/** 工作区列表「+」：菜单选择新建工作区或顶部分组。 */
+	private openWsTreeAddMenu(evt: MouseEvent): void {
+		const menu = new Menu();
+		menu.addItem(item => {
+			item
+				.setTitle(t('DASH_WS_MENU_NEW'))
+				.setIcon('plus')
+				.onClick(() => {
+					void this.openNewWorkspaceModal();
+				});
+		});
+		menu.addItem(item => {
+			item
+				.setTitle(t('DASH_WS_MENU_NEW_GROUP'))
+				.setIcon('folder-plus')
+				.onClick(() => {
+					void this.openNewGroupModal();
+				});
+		});
+		menu.showAtMouseEvent(evt);
+	}
+
+	/** 新建顶部分组。 */
 	private async openNewGroupModal(): Promise<void> {
 		const mgr = this.plugin.stickies;
 		const nextN = mgr.workspaces.tabGroups.length + 1;
