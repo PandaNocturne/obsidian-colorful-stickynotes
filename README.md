@@ -24,6 +24,7 @@ Workspace panel — manage groups, search/locate, and Ungrouped filter:
 - **Background colors** — Palettes such as yellow, pink, mint, blue, lavender, and gray (stored in note frontmatter).
 - **YAML tag toolbar** — Native Obsidian tags on floating stickies, list cards, and dashboard cards (Colored Tags compatible), with separate show/hide toggles.
 - **Sticky list** — Sidebar grid with filters (open state, archive, color, workspace), sorting, pinning, pagination, and adjustable card size/columns.
+- **Inline card editing** — Double-click the body of a list/dashboard card to edit Markdown in place. `Enter` saves and exits, `Shift+Enter` inserts a newline, and `Esc` cancels; only the body after frontmatter is changed. Double-clicking the card header still opens the floating sticky.
 - **Sticky dashboard** — Main-tab overview with Quick Access areas, calendar heatmap, workspace tree, tag/workspace/date filters, and an embedded composer.
 - **Sticky workspaces** — Save and switch window layouts; manage groups, trash, search/locate in the workspace panel (including Ungrouped filter).
 - **Extras** — Edge snap / auto-resize, drag snapping and grouping, restore session on startup, filename templates (Moment-style + subfolders), optional default template note. Settings are organized into tabs.
@@ -101,6 +102,7 @@ Inspired in part by:
 - **多种背景色** — 亮黄、粉、薄荷、天蓝、薰衣草、浅灰等主题，样式通过笔记 frontmatter 记录。
 - **YAML 标签栏** — 悬浮窗、列表卡片、仪表盘卡片支持 Obsidian 原生标签（可被 Colored Tags 识别），三处显示开关相互独立。
 - **便笺列表** — 侧边栏网格浏览，支持打开状态、归档、颜色、工作区等筛选，以及排序、置顶、分页与卡片尺寸调节。
+- **卡片内联编辑** — 双击列表/仪表盘卡片的正文即可原地编辑 Markdown：`Enter` 保存并退出，`Shift+Enter` 换行，`Esc` 取消；只改 frontmatter 之后的正文。双击标题仍打开浮动便笺。
 - **便笺仪表盘** — 主标签页总览：快速访问、日历热力、工作区树、标签/工作区/日期筛选与嵌入输入区。
 - **便笺工作区** — 保存与切换窗口布局；管理面板支持分组、回收站、搜索定位，以及「未分组」筛选。
 - **辅助能力** — 贴边自动拉高、对齐吸附与编组、启动恢复会话、文件名模板（Moment 风格与子目录）、可选默认模板等。插件设置按分区以标签页展示。

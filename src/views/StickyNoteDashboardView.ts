@@ -106,6 +106,10 @@ import {
 } from '../utils/workspace-transfer-menu';
 import { hashPathList } from '../utils/hash-path-list';
 import { mapPool } from '../utils/map-pool';
+import {
+	InlineStickyCardEditor,
+	isStickyCardInlineEditTarget
+} from '../utils/inline-sticky-card-editor';
 
 const DASH_AREA_MODE_SPECS: Array<{
 	mode: DashAreaMode;
@@ -342,6 +346,10 @@ export class StickyNoteDashboardView extends ItemView {
 	private leftPaneKeepOpenWhenNarrow = false;
 	/** 开启后卡片头部显示归档复选框，便于勾选修改。 */
 	private listArchiveCheckboxEditMode = false;
+	/** 卡片正文双击内联编辑；同一视图同时只编辑一张。 */
+	private inlineEditor: InlineStickyCardEditor | null = null;
+	/** 编辑期间被拦截的重绘（保存/取消后补跑）。 */
+	private pendingDashRenderWhileInlineEdit = false;
 
 	/** 每张列表卡片嵌入预览各自一个 Component，便于翻页时按路径卸载/复用。 */
 	private readonly listCardMarkdownHosts = new Map<string, Component>();
@@ -1467,7 +1475,8 @@ export class StickyNoteDashboardView extends ItemView {
 				hit.closest('.csn-list-card-pin-btn') ||
 				hit.closest('.csn-list-card-menu-btn') ||
 				hit.closest('.csn-list-card-archive-wrap') ||
-				hit.closest('.csn-list-card-drag-handle')
+				hit.closest('.csn-list-card-drag-handle') ||
+				hit.closest('.csn-list-card-body--inline-editor')
 			) {
 				return;
 			}
@@ -1539,6 +1548,7 @@ export class StickyNoteDashboardView extends ItemView {
 				hit.closest('.csn-list-card-pin-btn') ||
 				hit.closest('.csn-list-card-menu-btn') ||
 				hit.closest('.csn-list-card-archive-wrap') ||
+				hit.closest('.csn-list-card-body--inline-editor') ||
 				hit.closest('.csn-sticky-tag-toolbar')
 			) {
 				return;
@@ -1549,10 +1559,48 @@ export class StickyNoteDashboardView extends ItemView {
 			if (!path) return;
 			const f = this.app.vault.getAbstractFileByPath(path);
 			if (!(f instanceof TFile)) return;
+			const body = hit.closest('.csn-list-card-body--rendered');
+			if (body && this.gridEl?.contains(body)) {
+				if (!isStickyCardInlineEditTarget(hit, this.gridEl)) {
+					/* 正文里的链接/表单控件：保留原生交互，不触发浮动便笺 */
+					return;
+				}
+				evt.preventDefault();
+				evt.stopPropagation();
+				void this.inlineEditor?.begin(card as HTMLElement, f, result => {
+					this.handleInlineEditExit(card as HTMLElement, f, result);
+				});
+				return;
+			}
+			/* 非正文区（标题等）保留原行为：打开浮动便笺 */
 			evt.preventDefault();
 			evt.stopPropagation();
 			void this.plugin.openStickyForFile(f);
 		});
+	}
+
+	private handleInlineEditExit(
+		card: HTMLElement,
+		file: TFile,
+		result: 'saved' | 'canceled'
+	): void {
+		if (!this.gridEl) return;
+		if (this.pendingDashRenderWhileInlineEdit) {
+			this.pendingDashRenderWhileInlineEdit = false;
+			void this.renderDash();
+			return;
+		}
+		if (result !== 'saved' || !card.isConnected) return;
+		const previewEl = card.querySelector<HTMLElement>('.csn-list-card-body--rendered');
+		if (!previewEl) return;
+		this.ensureCardTagToolbar(card);
+		void this.renderCardPreview(previewEl, file)
+			.then(() => {
+				if (card.isConnected) card.dataset.csnEmbedMtime = String(file.stat.mtime);
+			})
+			.catch(err => {
+				console.error('[colorful-sticky-notes] refresh dashboard card preview after inline edit failed', err);
+			});
 	}
 
 	private pathUnderStickyFolder(path: string): boolean {
@@ -1618,6 +1666,13 @@ export class StickyNoteDashboardView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
+		this.inlineEditor?.destroy();
+		this.inlineEditor = new InlineStickyCardEditor({
+			app: this.app,
+			plugin: this.plugin,
+			getMarkdownEditorClass: () => this.plugin.markdownEditorClass
+		});
+		this.pendingDashRenderWhileInlineEdit = false;
 		/* 进入仪表盘即关闭当前激活的便笺工作区会话 */
 		await this.plugin.stickies.deselectActiveStickyWorkspace();
 		/* 工作区文件已就绪后再裁剪一次选中，避免构造期 prune 过早 */
@@ -6864,7 +6919,7 @@ export class StickyNoteDashboardView extends ItemView {
 		const cardAttr: Record<string, string> = {
 			'data-csn-note-path': f.path,
 			'data-csn-archived': archived ? 'true' : 'false',
-			title: t('DOUBLE_CLICK_OPEN_TITLE')
+			title: t('CARD_DOUBLE_CLICK_HINT')
 		};
 		if (color != null) cardAttr['data-csn-list-color'] = color;
 		const card = this.contentEl.createDiv({
@@ -7362,6 +7417,12 @@ export class StickyNoteDashboardView extends ItemView {
 		const container = this.gridEl;
 		if (!container || !this.paginationEl || !this.paginationMetaEl) return;
 
+		/* 内联编辑期间冻结重绘，避免保存触发的刷新销毁输入中的编辑器 */
+		if (this.inlineEditor?.isEditing()) {
+			this.pendingDashRenderWhileInlineEdit = true;
+			return;
+		}
+
 		const query = (this.searchInput?.value ?? '').trim();
 		const pageSize = Math.max(4, Math.min(48, Math.round(this.plugin.settings.noteListPageSize)));
 		const pinnedNorm = this.plugin.settings.noteListPinnedPaths.map(p => normalizePath(p));
@@ -7551,6 +7612,13 @@ export class StickyNoteDashboardView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		const inlineEditor = this.inlineEditor;
+		if (inlineEditor) {
+			await inlineEditor.close(true);
+			inlineEditor.destroy();
+		}
+		this.inlineEditor = null;
+		this.pendingDashRenderWhileInlineEdit = false;
 		this.closeAreaVisibilityPanel();
 		this.lastCalDateClickKey = null;
 		this.flushComposerDraftToSettings();

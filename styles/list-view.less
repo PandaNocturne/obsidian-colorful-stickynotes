@@ -647,6 +647,91 @@
 	// overflow: hidden;
 }
 
+/* 卡片正文内联编辑：隐藏渲染预览，在原位置挂载 Markdown 源码编辑器 */
+.csn-list-card.is-inline-editing .csn-list-card-body--rendered {
+	display: none;
+}
+
+.csn-list-card-body--inline-editor {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	box-sizing: border-box;
+	overflow: hidden;
+	padding: 0;
+	border: 1px solid var(--csn-list-preview-border);
+	border-radius: var(--radius-s);
+	background: var(--csn-list-preview-bg);
+}
+
+.csn-list-card.is-inline-editing .csn-list-card-body--inline-editor {
+	border-color: var(--interactive-accent);
+}
+
+.csn-list-card-body--inline-editor .cm-editor.cm-editor {
+	flex: 1 1 auto;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: transparent;
+	font-family: var(--font-text);
+	font-size: calc(var(--font-text-size) * var(--csn-sticky-view-content-zoom, 0.75));
+	line-height: var(--line-height-normal);
+}
+
+.csn-list-card-body--inline-editor .cm-scroller.cm-scroller {
+	flex: 1 1 auto;
+	min-height: 0;
+	height: 100%;
+	overflow: auto;
+	font-family: inherit;
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.csn-list-card-body--inline-editor .cm-content.cm-content {
+	padding: 6px 8px;
+	min-height: 100%;
+	box-sizing: border-box;
+}
+
+.csn-list-card-body--inline-editor .cm-gutters {
+	display: none;
+}
+
+.csn-list-card-body--inline-editor .cm-editor.cm-focused {
+	outline: none;
+}
+
+.csn-list-card-inline-input {
+	display: block;
+	flex: 1 1 auto;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	box-sizing: border-box;
+	resize: none;
+	border: none;
+	outline: none;
+	box-shadow: none;
+	background: transparent;
+	padding: 6px 8px;
+	font-family: var(--font-text);
+	font-size: calc(var(--font-text-size) * var(--csn-sticky-view-content-zoom, 0.75));
+	line-height: var(--line-height-normal);
+	color: var(--text-normal);
+}
+
+/* 开启底部标签栏时，正文让位给标签栏；编辑区自身滚动，不能盖住标签栏 */
+.csn-list-card.csn-has-sticky-tag-toolbar .csn-list-card-body--inline-editor {
+	max-height: 100%;
+	overflow: hidden;
+}
+
 .csn-list-card-body--rendered {
 	overflow: auto;
 	padding: 6px 8px;

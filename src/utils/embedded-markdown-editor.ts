@@ -176,6 +176,8 @@ export interface EmbeddedMarkdownEditorOptions {
 	onEscape?: () => void;
 	/** 文档内容变化（含程序 setValue）。 */
 	onChange?: (markdown: string) => void;
+	/** Enter（不含 Shift）：由宿主提交；设置后 Enter 不再换行。 */
+	onSubmit?: () => void;
 }
 
 /**
@@ -201,7 +203,8 @@ export class EmbeddedMarkdownEditorHost {
 			placeholder,
 			initialValue,
 			onEscape,
-			onChange
+			onChange,
+			onSubmit
 		} = this.opts;
 		hostEl.empty();
 		const proxiedApp = createEditorAppProxy(app);
@@ -247,7 +250,11 @@ export class EmbeddedMarkdownEditorHost {
 					)
 				);
 
-				const handleEnter = (_mod: boolean, _shift: boolean) => (cm: EditorView) => {
+				const handleEnter = (shift: boolean) => (cm: EditorView) => {
+					if (!shift && onSubmit && !cm.composing) {
+						onSubmit();
+						return true;
+					}
 					try {
 						const ed = this.editor;
 						const smart = asVaultWithPrivateConfig(this.app.vault).getConfig?.('smartIndentList');
@@ -266,8 +273,8 @@ export class EmbeddedMarkdownEditorHost {
 						keymap.of([
 							{
 								key: 'Enter',
-								run: handleEnter(false, false),
-								shift: handleEnter(false, true),
+								run: handleEnter(false),
+								shift: handleEnter(true),
 								preventDefault: true
 							},
 							{
@@ -347,6 +354,18 @@ export class EmbeddedMarkdownEditorHost {
 
 	focus(): void {
 		this.cm?.focus();
+	}
+
+	/** 聚焦并把光标放到末尾（进入卡片内联编辑时使用）。 */
+	focusAtEnd(): void {
+		const cm = this.cm;
+		if (!cm) {
+			this.focus();
+			return;
+		}
+		const end = cm.state.doc.length;
+		cm.dispatch({ selection: { anchor: end } });
+		cm.focus();
 	}
 
 	destroy(): void {
